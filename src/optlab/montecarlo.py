@@ -40,7 +40,7 @@ def mc_price_antithetic(
     rng: np.random.Generator,
     option: str = "call",
 ) -> tuple[float, float]:
-    """ Monte Carlo pricde using antithetic variates """
+    """ Monte Carlo price using antithetic variates """
     if n_paths % 2 != 0 :
         raise ValueError(" Odd number not authorized ")
     else :
@@ -62,4 +62,30 @@ def mc_price_antithetic(
         se = Y.std(ddof=1) / np.sqrt(n_paths//2)
         return((float(price), float(se)))
 
+
+def mc_price_control_variate(
+    S0: float,
+    K: float,
+    r: float,
+    sigma: float,
+    T: float,
+    n_paths: int,
+    rng: np.random.Generator,
+    option: str = "call",
+) -> tuple[float, float]:
+    """ Monte Carlo price using control variates """
+    S_T = simulate_terminal(S0, r, sigma, T, n_paths, rng)
+    if option == "call":
+        payoff = call_payoff(S_T, K)
+    elif option == "put":
+        payoff = put_payoff(S_T, K)
+    else :
+        raise ValueError("call or put ?")
+    X= np.exp(-r*T) * payoff
+    C = np.exp(-r*T) * S_T
+    b_star = np.cov(X,C)[1][0] / np.cov(X,C)[1][1]
+    Y = X - b_star *(C - S0)
+    price = np.mean(Y)
+    se = Y.std(ddof=1) / np.sqrt(n_paths)
+    return((float(price), float(se)))
 
