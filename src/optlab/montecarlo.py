@@ -3,6 +3,7 @@
 import numpy as np
 
 from optlab.gbm import simulate_terminal
+from optlab.gbm import terminal_from_normals
 from optlab.payoffs import call_payoff, put_payoff
 
 
@@ -27,3 +28,38 @@ def mc_price(
     price = np.mean(X)
     se = X.std(ddof=1) / np.sqrt(n_paths)
     return((float(price), float(se)))
+
+
+def mc_price_antithetic(
+    S0: float,
+    K: float,
+    r: float,
+    sigma: float,
+    T: float,
+    n_paths: int,
+    rng: np.random.Generator,
+    option: str = "call",
+) -> tuple[float, float]:
+    """ Monte Carlo pricde using antithetic variates """
+    if n_paths % 2 != 0 :
+        raise ValueError(" Odd number not authorized ")
+    else :
+        Z = rng.standard_normal(n_paths//2)
+        S_Tp = terminal_from_normals(S0, r, sigma, T, Z)
+        S_Tm = terminal_from_normals(S0, r, sigma, T, -Z)
+        if option == "call":
+            payoffp = call_payoff(S_Tp, K)
+            payoffm = call_payoff(S_Tm, K)
+        elif option == "put":
+            payoffp = put_payoff(S_Tp, K)
+            payoffm = put_payoff(S_Tm, K)
+        else :
+            raise ValueError("call or put ?")
+        Xp = np.exp(-r*T) * payoffp
+        Xm = np.exp(-r*T) * payoffm
+        Y = (Xp + Xm) / 2
+        price = np.mean(Y)
+        se = Y.std(ddof=1) / np.sqrt(n_paths//2)
+        return((float(price), float(se)))
+
+
